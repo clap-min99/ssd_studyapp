@@ -52,3 +52,9 @@ class TagsOutput(BaseModel):
 
 class SourcesOutput(BaseModel):
     sources: list[str]
+
+
+class InterviewFeedbackOutput(BaseModel):
+    verdict: Literal["good", "ok", "retry"]
+    strengths: str
+    improvements: str

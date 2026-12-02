@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .review_sessions import ReviewSessionView
+from .interview import InterviewCompanyViewSet, InterviewQuestionViewSet
 from .browser_auth import BrowserLoginView, BrowserLogoutView, BrowserSessionView, BrowserSignupView
 
 from .views import (
@@ -31,6 +32,8 @@ router = DefaultRouter()
 router.register("digests", DailyDigestViewSet, basename="digest")
 router.register("terms", TermViewSet, basename="term")
 router.register("questions", QuestionViewSet, basename="question")
+router.register("interview/companies", InterviewCompanyViewSet, basename="interview-company")
+router.register("interview/questions", InterviewQuestionViewSet, basename="interview-question")
 
 urlpatterns = [
     path("auth/session/", BrowserSessionView.as_view(), name="browser-session"),

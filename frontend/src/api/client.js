@@ -158,3 +158,32 @@ export const noteApi = {
     if (!res.ok) throw new Error("질문 삭제에 실패했어요.");
   },
 };
+
+// 면접 준비 — 기업별 질문·답변, 모의 면접 기록
+async function sendJson(path, method, body, fallback) {
+  const res = await request(path, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = data.detail || Object.values(data).flat().filter((v) => typeof v === "string").join(" ");
+    throw new Error(message || fallback);
+  }
+  return data;
+}
+
+export const interviewApi = {
+  getCompanies: () => fetchJson("/interview/companies/"),
+  getQuestions: () => fetchJson("/interview/questions/"),
+  createCompany: (data) => sendJson("/interview/companies/", "POST", data, "기업을 추가하지 못했어요."),
+  updateCompany: (id, data) => sendJson(`/interview/companies/${id}/`, "PATCH", data, "기업 정보를 저장하지 못했어요."),
+  deleteCompany: (id) => sendJson(`/interview/companies/${id}/`, "DELETE", undefined, "기업을 삭제하지 못했어요."),
+  createQuestion: (data) => sendJson("/interview/questions/", "POST", data, "질문을 추가하지 못했어요."),
+  updateQuestion: (id, data) => sendJson(`/interview/questions/${id}/`, "PATCH", data, "질문을 저장하지 못했어요."),
+  deleteQuestion: (id) => sendJson(`/interview/questions/${id}/`, "DELETE", undefined, "질문을 삭제하지 못했어요."),
+  practice: (id, rating) => sendJson(`/interview/questions/${id}/practice/`, "POST", { rating }, "연습 기록을 저장하지 못했어요."),
+  feedback: (id, answer) => sendJson(`/interview/questions/${id}/feedback/`, "POST", { answer }, "AI 피드백 요청에 실패했어요."),
+};

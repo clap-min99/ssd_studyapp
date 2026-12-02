@@ -8,6 +8,7 @@ import ChapterDetail from "./pages/ChapterDetail";
 import LessonDetail from "./pages/LessonDetail";
 import Glossary from "./pages/Glossary";
 import Review from "./pages/Review";
+import Interview from "./pages/Interview";
 import Login from "./pages/Login";
 import Account from "./pages/Account";
 import Privacy from './pages/Privacy';
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="/chapters/:slug/lessons/:lessonId" element={<LessonDetail />} />
           <Route path="/glossary" element={<Glossary />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/interview" element={<Interview />} />
           <Route path="/review" element={<Review onAnswered={() => setStreakVersion((v) => v + 1)} />} />
         </Routes>
       </main>
@@ -121,6 +123,10 @@ export default function App() {
         <NavLink to="/review" className="nav-item">
           <span className="nav-icon">🔁</span>
           복습
+        </NavLink>
+        <NavLink to="/interview" className="nav-item">
+          <span className="nav-icon">🎤</span>
+          면접
         </NavLink>
           {/* <NavLink to="/categories" className="nav-item">
           <span className="nav-icon">🏷️</span>

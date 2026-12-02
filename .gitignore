@@ -19,3 +19,6 @@ reports/browser-check/
 .vscode/
 .idea/
 .DS_Store
+
+# 개인 면접 답변 등 공개 저장소에 올리지 않는 데이터
+private/

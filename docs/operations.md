@@ -157,3 +157,14 @@ Actions에도 같은 인증을 적용하려면 `GMAIL_CREDENTIALS_JSON`과 `GMAI
 
 이 달력 변경에는 새 DB 마이그레이션·시드가 필요하지 않습니다. 백엔드와 프런트를 함께 배포해야 새 날짜 API를 사용할 수 있습니다.
 검증은 `python manage.py test digest`와 프런트의 `npm test`, `npm run build`로 수행합니다.
+
+## 면접 준비 DB 적용
+
+면접 준비 탭(기업별 예상 질문·답변, 모의 면접)은 `0020_interview` 마이그레이션의 계정별 테이블을 사용한다.
+개인 답변이므로 공용 시드가 아니며, 다른 계정에는 보이지 않는다.
+
+1. 대상 DB에 `python manage.py migrate`를 실행한 뒤 백엔드 → 프론트엔드 순서로 배포한다.
+2. 질문 데이터는 저장소에 올리지 않는 `private/`(gitignore)의 JSON으로 관리하고, 본인 계정에만 넣는다.
+   `python manage.py seed_interview private/interview_seed.json --username <아이디>`
+   같은 기업·같은 질문은 내용만 갱신하며, 앱에서 직접 추가한 질문과 연습 기록·★ 표시 외 필드는 유지한다.
+3. AI 면접관 피드백은 기존 `OPENAI_API_KEY`와 복습 첨삭 모델 설정(`OPENAI_REVIEW_MODEL` 또는 `OPENAI_MODEL`)을 사용한다.

@@ -277,3 +277,55 @@ class Lesson(models.Model):
 
     def __str__(self) -> str:
         return f"{self.chapter.name} {self.order}. {self.title}"
+
+
+class InterviewCompany(models.Model):
+    """면접 준비용 기업. 계정별로 따로 관리한다 (개인 답변이 다른 계정에 노출되지 않도록)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="interview_companies")
+    name = models.CharField(max_length=100)
+    role = models.CharField(max_length=100, blank=True)  # 지원 직무
+    interview_date = models.DateField(null=True, blank=True)
+    note = models.TextField(blank=True)  # 면접 직전 숫자·주의사항 메모
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "name"], name="interview_company_user_name_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class InterviewQuestion(models.Model):
+    """면접 예상 질문과 내 답변. company가 비어 있으면 모든 기업 공통 질문."""
+
+    class Rating(models.TextChoices):
+        RETRY = "retry", "다시"
+        OK = "ok", "보통"
+        GOOD = "good", "잘함"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="interview_questions")
+    company = models.ForeignKey(
+        InterviewCompany, on_delete=models.CASCADE, null=True, blank=True, related_name="questions"
+    )
+    category = models.CharField(max_length=60, blank=True)
+    question = models.TextField()
+    answer = models.TextField(blank=True)
+    tip = models.TextField(blank=True)  # 핵심 구조·주의사항
+    starred = models.BooleanField(default=False)
+    order = models.PositiveIntegerField(default=0)
+    practice_count = models.PositiveIntegerField(default=0)
+    last_rating = models.CharField(max_length=10, choices=Rating.choices, blank=True)
+    last_practiced_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self) -> str:
+        return self.question[:50]

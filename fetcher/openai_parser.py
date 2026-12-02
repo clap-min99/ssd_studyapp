@@ -17,7 +17,7 @@ from fetcher.source_order import order_from_source, validate_numbered_sources
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from fetcher.ai_schemas import AnswerOutput, CardSummaryOutput, DigestOutput, SourcesOutput, TagsOutput
+from fetcher.ai_schemas import AnswerOutput, CardSummaryOutput, DigestOutput, InterviewFeedbackOutput, SourcesOutput, TagsOutput
 
 load_dotenv()
 
@@ -298,6 +298,33 @@ def check_term_answer(term: str, meaning: str, relevance: str, user_answer: str)
     )
 
     return _generate_json(prompt, AnswerOutput, "review", ANSWER_CHECK_SYSTEM_PROMPT)
+
+
+INTERVIEW_FEEDBACK_SYSTEM_PROMPT = """\
+너는 신입 엔지니어 면접을 준비하는 지원자를 돕는 면접관 겸 코치다.
+
+면접 질문, 지원자가 미리 준비한 모범 답변(있으면), 준비 메모(있으면), 지원자가 모의 면접에서 실제로 한 답변이 주어진다.
+실제 답변이 질문에 결론부터 답했는지, 근거와 본인이 한 행동이 드러나는지, 준비한 답변의 핵심을 빠뜨리지 않았는지 평가하라.
+준비 메모의 주의사항(예: 본인 구현과 팀 구현 구분, 확인되지 않은 사실 단정 금지)을 어겼다면 반드시 지적하라.
+모범 답변과 표현이 달라도 핵심이 같으면 좋게 평가하라. 모범 답변에 없는 사실을 지어내 권하지 마라.
+말로 한 답변을 받아쓴 텍스트일 수 있으니 맞춤법·띄어쓰기는 평가하지 마라.
+
+- verdict: good(그대로 면접에서 써도 됨) / ok(방향은 맞지만 보완 필요) / retry(핵심이 빠졌거나 질문과 어긋남)
+- strengths: 잘한 점 한두 문장
+- improvements: 보완할 점을 구체적으로 한두 문장. 필요하면 빠진 핵심 키워드를 짚어라.
+'~해요' 체로 짧게 써라.
+"""
+
+
+def check_interview_answer(question: str, reference: str, tip: str, user_answer: str) -> dict:
+    """모의 면접 답변을 준비한 답변과 비교해 피드백한다."""
+    prompt = (
+        f"면접 질문: {question}\n"
+        f"준비한 모범 답변: {reference or '(없음)'}\n"
+        f"준비 메모: {tip or '(없음)'}\n"
+        f"모의 면접에서 실제로 한 답변: {user_answer}"
+    )
+    return _generate_json(prompt, InterviewFeedbackOutput, "review", INTERVIEW_FEEDBACK_SYSTEM_PROMPT)
 
 
 DEEP_DIVE_SYSTEM_PROMPT = """\
