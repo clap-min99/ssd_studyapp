@@ -24,17 +24,35 @@ function formatTime(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/** 받아쓰기: 확정된 문장만 답변에 이어 붙인다. */
+/** 받아쓰기: 확정된 문장만 답변에 이어 붙인다.
+ *  모바일·홈 화면 웹앱에서는 stop() 뒤에 onend가 늦거나 오지 않아 마이크가 붙잡힌 채
+ *  화면이 굳는 경우가 있어서, 잠깐 기다려도 끝나지 않으면 abort()로 강제로 정리한다. */
 function useDictation(onText) {
-  const [listening, setListening] = useState(false);
+  const [status, setStatus] = useState("idle"); // idle | listening | stopping
   const recognitionRef = useRef(null);
+  const forceTimerRef = useRef(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
 
-  useEffect(() => () => recognitionRef.current?.abort(), []);
+  function cleanup() {
+    clearTimeout(forceTimerRef.current);
+    const recognition = recognitionRef.current;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onend = null;
+      recognition.onerror = null;
+    }
+    recognitionRef.current = null;
+    setStatus("idle");
+  }
+
+  useEffect(() => () => {
+    clearTimeout(forceTimerRef.current);
+    try { recognitionRef.current?.abort(); } catch { /* 이미 끝남 */ }
+  }, []);
 
   function start() {
-    if (!SpeechRecognition || listening) return;
+    if (!SpeechRecognition || recognitionRef.current) return;
     const recognition = new SpeechRecognition();
     recognition.lang = "ko-KR";
     recognition.continuous = true;
@@ -46,19 +64,37 @@ function useDictation(onText) {
       }
       if (text.trim()) onTextRef.current(text.trim());
     };
-    recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
+    recognition.onend = cleanup;
+    recognition.onerror = cleanup;
     recognitionRef.current = recognition;
-    recognition.start();
-    setListening(true);
+    try {
+      recognition.start();
+      setStatus("listening");
+    } catch {
+      cleanup();
+    }
   }
 
   function stop() {
-    recognitionRef.current?.stop();
-    setListening(false);
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    setStatus("stopping");
+    try { recognition.stop(); } catch { /* 무시 */ }
+    // 마지막 문장을 받을 시간을 잠깐 준 뒤에도 안 끝나면 강제 종료
+    clearTimeout(forceTimerRef.current);
+    forceTimerRef.current = setTimeout(() => {
+      try { recognition.abort(); } catch { /* 무시 */ }
+      cleanup();
+    }, 1500);
   }
 
-  return { supported: Boolean(SpeechRecognition), listening, start, stop };
+  return {
+    supported: Boolean(SpeechRecognition),
+    listening: status === "listening",
+    stopping: status === "stopping",
+    start,
+    stop,
+  };
 }
 
 export default function InterviewMock({ questions, companyName, readAloud, onExit, onPracticed }) {
@@ -154,8 +190,8 @@ export default function InterviewMock({ questions, companyName, readAloud, onExi
         <textarea className="answer-input" rows={6} value={answer} onChange={(e) => setAnswer(e.target.value)}
           placeholder="소리 내어 답해 보고, 원하면 받아쓰기나 키보드로 답변을 남겨요. 비워 두고 바로 확인해도 돼요." />
         {dictation.supported && <button className={`btn-secondary${dictation.listening ? " recording" : ""}`}
-          onClick={dictation.listening ? dictation.stop : dictation.start}>
-          {dictation.listening ? "■ 받아쓰기 멈추기" : "🎙 말로 답하기 (받아쓰기)"}
+          onClick={dictation.listening ? dictation.stop : dictation.start} disabled={dictation.stopping}>
+          {dictation.stopping ? "정리하는 중..." : dictation.listening ? "■ 받아쓰기 멈추기" : "🎙 말로 답하기 (받아쓰기)"}
         </button>}
         {overTime && <p className="feed-subject">90초가 넘었어요. 결론부터 짧게 말하는 연습도 해 봐요.</p>}
         <button className="btn-primary" onClick={reveal}>준비한 답변과 비교하기</button>
