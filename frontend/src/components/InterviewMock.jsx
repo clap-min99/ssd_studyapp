@@ -24,24 +24,30 @@ function formatTime(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+const IS_IOS = typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+const DICTATION_ERROR = {
+  "not-allowed": "마이크 권한이 꺼져 있어요. 설정에서 마이크를 허용해 주세요.",
+  "service-not-allowed": "이 화면에서는 음성 인식을 쓸 수 없어요. 키보드의 🎤 받아쓰기를 써 보세요.",
+  "audio-capture": "마이크를 쓸 수 없어요. 다른 앱이 마이크를 쓰고 있는지 확인해 주세요.",
+  network: "음성 인식 서버에 연결하지 못했어요.",
+};
+
 /** 받아쓰기: 확정된 문장만 답변에 이어 붙인다.
- *  모바일·홈 화면 웹앱에서는 stop() 뒤에 onend가 늦거나 오지 않아 마이크가 붙잡힌 채
- *  화면이 굳는 경우가 있어서, 잠깐 기다려도 끝나지 않으면 abort()로 강제로 정리한다. */
+ *  iOS Safari(특히 홈 화면 웹앱)는 계속 듣기(continuous) 모드에서 종료 신호가 오지 않거나
+ *  강제 종료(abort) 뒤 마이크가 붙잡혀 다음 받아쓰기가 조용히 실패한다.
+ *  그래서 iOS에서는 한 번 말하고 쉬면 스스로 끝나는 모드를 쓰고, 종료 신호를 끝까지 기다린다. */
 function useDictation(onText) {
   const [status, setStatus] = useState("idle"); // idle | listening | stopping
+  const [error, setError] = useState(null);
   const recognitionRef = useRef(null);
   const forceTimerRef = useRef(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
 
-  function cleanup() {
+  function finish() {
     clearTimeout(forceTimerRef.current);
-    const recognition = recognitionRef.current;
-    if (recognition) {
-      recognition.onresult = null;
-      recognition.onend = null;
-      recognition.onerror = null;
-    }
     recognitionRef.current = null;
     setStatus("idle");
   }
@@ -53,9 +59,10 @@ function useDictation(onText) {
 
   function start() {
     if (!SpeechRecognition || recognitionRef.current) return;
+    setError(null);
     const recognition = new SpeechRecognition();
     recognition.lang = "ko-KR";
-    recognition.continuous = true;
+    recognition.continuous = !IS_IOS;
     recognition.interimResults = false;
     recognition.onresult = (event) => {
       let text = "";
@@ -64,14 +71,19 @@ function useDictation(onText) {
       }
       if (text.trim()) onTextRef.current(text.trim());
     };
-    recognition.onend = cleanup;
-    recognition.onerror = cleanup;
+    recognition.onerror = (event) => {
+      if (event.error === "aborted" || event.error === "no-speech") return;
+      setError(DICTATION_ERROR[event.error] ?? `받아쓰기 오류(${event.error}). 키보드의 🎤 받아쓰기를 써 보세요.`);
+    };
+    // 이 인스턴스가 아직 현재 것일 때만 정리한다 (늦게 온 종료 신호가 새 받아쓰기를 끄지 않도록).
+    recognition.onend = () => { if (recognitionRef.current === recognition) finish(); };
     recognitionRef.current = recognition;
     try {
       recognition.start();
       setStatus("listening");
-    } catch {
-      cleanup();
+    } catch (err) {
+      finish();
+      setError(`받아쓰기를 시작하지 못했어요(${err?.name ?? "오류"}). 잠시 뒤 다시 눌러 주세요.`);
     }
   }
 
@@ -80,18 +92,20 @@ function useDictation(onText) {
     if (!recognition) return;
     setStatus("stopping");
     try { recognition.stop(); } catch { /* 무시 */ }
-    // 마지막 문장을 받을 시간을 잠깐 준 뒤에도 안 끝나면 강제 종료
     clearTimeout(forceTimerRef.current);
+    // 종료 신호가 끝내 오지 않을 때만 버튼을 풀어준다. iOS에서는 abort()가 마이크를 붙잡는 경우가 있어 부르지 않는다.
     forceTimerRef.current = setTimeout(() => {
-      try { recognition.abort(); } catch { /* 무시 */ }
-      cleanup();
-    }, 1500);
+      if (!IS_IOS) { try { recognition.abort(); } catch { /* 무시 */ } }
+      if (recognitionRef.current === recognition) finish();
+    }, IS_IOS ? 4000 : 1500);
   }
 
   return {
     supported: Boolean(SpeechRecognition),
     listening: status === "listening",
     stopping: status === "stopping",
+    error,
+    oneShot: IS_IOS,
     start,
     stop,
   };
@@ -193,6 +207,10 @@ export default function InterviewMock({ questions, companyName, readAloud, onExi
           onClick={dictation.listening ? dictation.stop : dictation.start} disabled={dictation.stopping}>
           {dictation.stopping ? "정리하는 중..." : dictation.listening ? "■ 받아쓰기 멈추기" : "🎙 말로 답하기 (받아쓰기)"}
         </button>}
+        {dictation.supported && dictation.oneShot && !dictation.error && <p className="feed-subject">
+          아이폰에서는 말을 멈추면 받아쓰기가 자동으로 끝나요. 이어서 말하려면 버튼을 다시 눌러 주세요.
+        </p>}
+        {dictation.error && <p role="alert" className="status-message error">{dictation.error}</p>}
         {overTime && <p className="feed-subject">90초가 넘었어요. 결론부터 짧게 말하는 연습도 해 봐요.</p>}
         <button className="btn-primary" onClick={reveal}>준비한 답변과 비교하기</button>
       </> : <>

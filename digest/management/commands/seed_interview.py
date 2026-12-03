@@ -27,14 +27,16 @@ class Command(BaseCommand):
         data = json.loads(Path(file).read_text(encoding="utf-8"))
 
         created = updated = 0
-        for company_order, company_data in enumerate(data["companies"], start=1):
+        for index, company_data in enumerate(data["companies"], start=1):
+            # 기업 하나만 담은 파일로 추가해도 질문 순서가 다른 기업과 겹치지 않도록 지정한 order를 쓴다.
+            company_order = company_data.get("order", index)
             company, _ = InterviewCompany.objects.update_or_create(
                 user=user, name=company_data["name"],
                 defaults={
                     "role": company_data.get("role", ""),
                     "interview_date": company_data.get("interview_date"),
                     "note": company_data.get("note", ""),
-                    "order": company_data.get("order", company_order),
+                    "order": company_order,
                 },
             )
             for order, q in enumerate(company_data["questions"], start=1):
